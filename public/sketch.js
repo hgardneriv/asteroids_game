@@ -134,10 +134,14 @@ function resetGame() {
     levelCompleted = false;
     saucerShotDirection = 1;
 
-    backgroundMusic.loop();
-    backgroundMusic.setVolume(MUSIC_VOLUME);
-    shootSound.setVolume(SHOOT_VOLUME);
-    saucerSound.stop();
+    try {
+        backgroundMusic.loop();
+        backgroundMusic.setVolume(MUSIC_VOLUME);
+        shootSound.setVolume(SHOOT_VOLUME);
+        saucerSound.stop();
+    } catch (e) {
+        // Audio may not be ready yet on iOS; will work after first interaction
+    }
 
     for (let i = 0; i < initialAsteroids; i++) {
         asteroids.push(createAsteroid('large'));
