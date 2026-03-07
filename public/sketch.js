@@ -35,12 +35,24 @@ let scaleFactor = 1;
 let isTouchDevice = false;
 let audioUnlocked = false;
 
-// Touch button state
-let touchButtons = {
-    left: false,
-    thrust: false,
-    right: false,
-    fire: false
+// Virtual joystick state
+let joystick = {
+    baseX: 0,
+    baseY: 0,
+    radius: 50,
+    knobX: 0,
+    knobY: 0,
+    active: false,
+    touchId: null
+};
+
+// Fire button state
+let fireBtn = {
+    x: 0,
+    y: 0,
+    radius: 40,
+    active: false,
+    touchId: null
 };
 
 let keys = {
@@ -61,18 +73,13 @@ function setup() {
     isTouchDevice = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
     if (isTouchDevice) {
-        let aspect = GAME_WIDTH / GAME_HEIGHT;
-        let w = windowWidth;
-        let h = windowHeight;
-        if (w / h > aspect) {
-            scaleFactor = h / GAME_HEIGHT;
-        } else {
-            scaleFactor = w / GAME_WIDTH;
-        }
-        createCanvas(GAME_WIDTH * scaleFactor, GAME_HEIGHT * scaleFactor);
+        scaleFactor = min(windowWidth / GAME_WIDTH, windowHeight / GAME_HEIGHT);
+        createCanvas(windowWidth, windowHeight);
     } else {
         createCanvas(GAME_WIDTH, GAME_HEIGHT);
     }
+
+    updateControlPositions();
 
     for (let i = 0; i < 50; i++) {
         stars.push({
@@ -88,21 +95,29 @@ function setup() {
     showSplash = true;
 }
 
+function updateControlPositions() {
+    if (!isTouchDevice) return;
+    let margin = 30;
+    joystick.baseX = margin + joystick.radius + 20;
+    joystick.baseY = height - margin - joystick.radius - 20;
+    joystick.knobX = joystick.baseX;
+    joystick.knobY = joystick.baseY;
+
+    fireBtn.x = width - margin - fireBtn.radius - 20;
+    fireBtn.y = height - margin - fireBtn.radius - 20;
+}
+
 function windowResized() {
     if (!isTouchDevice) return;
-    let aspect = GAME_WIDTH / GAME_HEIGHT;
-    let w = windowWidth;
-    let h = windowHeight;
-    if (w / h > aspect) {
-        scaleFactor = h / GAME_HEIGHT;
-    } else {
-        scaleFactor = w / GAME_WIDTH;
-    }
-    resizeCanvas(GAME_WIDTH * scaleFactor, GAME_HEIGHT * scaleFactor);
+    scaleFactor = min(windowWidth / GAME_WIDTH, windowHeight / GAME_HEIGHT);
+    resizeCanvas(windowWidth, windowHeight);
+    updateControlPositions();
 }
 
 function screenToGame(sx, sy) {
-    return { x: sx / scaleFactor, y: sy / scaleFactor };
+    let offsetX = (width - GAME_WIDTH * scaleFactor) / 2;
+    let offsetY = (height - GAME_HEIGHT * scaleFactor) / 2;
+    return { x: (sx - offsetX) / scaleFactor, y: (sy - offsetY) / scaleFactor };
 }
 
 function unlockAudio() {
@@ -140,7 +155,7 @@ function resetGame() {
         shootSound.setVolume(SHOOT_VOLUME);
         saucerSound.stop();
     } catch (e) {
-        // Audio may not be ready yet on iOS; will work after first interaction
+        // Audio may not be ready yet on iOS
     }
 
     for (let i = 0; i < initialAsteroids; i++) {
@@ -153,6 +168,9 @@ function draw() {
 
     if (isTouchDevice) {
         push();
+        let offsetX = (width - GAME_WIDTH * scaleFactor) / 2;
+        let offsetY = (height - GAME_HEIGHT * scaleFactor) / 2;
+        translate(offsetX, offsetY);
         scale(scaleFactor);
     }
 
@@ -535,9 +553,8 @@ function drawSplash() {
 
     textSize(18);
     if (isTouchDevice) {
-        text("Left / Right Buttons  —  Rotate", GAME_WIDTH/2, GAME_HEIGHT/2 - 20);
-        text("Thrust Button  —  Move Forward", GAME_WIDTH/2, GAME_HEIGHT/2 + 10);
-        text("Fire Button  —  Shoot", GAME_WIDTH/2, GAME_HEIGHT/2 + 40);
+        text("Joystick  —  Rotate & Thrust", GAME_WIDTH/2, GAME_HEIGHT/2 - 10);
+        text("Fire Button  —  Shoot", GAME_WIDTH/2, GAME_HEIGHT/2 + 20);
     } else {
         text("Arrow Up  —  Thrust", GAME_WIDTH/2, GAME_HEIGHT/2 - 20);
         text("Arrow Left / Right  —  Rotate", GAME_WIDTH/2, GAME_HEIGHT/2 + 10);
@@ -555,93 +572,77 @@ function drawSplash() {
     }
 }
 
-// Touch controls - drawn outside the game scale transform, in screen coordinates
+// Touch controls drawn in screen coordinates (after pop from game scale)
 function drawTouchControls() {
     if (showSplash || gameOver || levelCompleted) return;
 
-    let btnSize = 70;
-    let margin = 20;
-    let bottomY = height - margin - btnSize;
-
-    // Left side: [Rotate Left] [Thrust] [Rotate Right]
-    let leftX = margin;
-    let thrustX = margin + btnSize + 10;
-    let rightX = margin + (btnSize + 10) * 2;
-    let thrustY = bottomY - btnSize - 10;
-
     push();
     noStroke();
+
+    // Joystick base
+    fill(255, 255, 255, 30);
+    circle(joystick.baseX, joystick.baseY, joystick.radius * 2);
+
+    // Joystick knob
+    fill(255, 255, 255, joystick.active ? 120 : 60);
+    circle(joystick.knobX, joystick.knobY, 40);
+
+    // Fire button
+    fill(255, 50, 50, fireBtn.active ? 120 : 50);
+    circle(fireBtn.x, fireBtn.y, fireBtn.radius * 2);
+    fill(255, 255, 255, 200);
     textAlign(CENTER, CENTER);
     textSize(14);
-
-    // Rotate Left
-    fill(255, 255, 255, touchButtons.left ? 100 : 40);
-    rect(leftX, bottomY, btnSize, btnSize, 10);
-    fill(255, 255, 255, 180);
-    // Draw left arrow
-    triangle(leftX + 20, bottomY + btnSize/2, leftX + 50, bottomY + 18, leftX + 50, bottomY + btnSize - 18);
-
-    // Thrust
-    fill(255, 255, 255, touchButtons.thrust ? 100 : 40);
-    rect(thrustX, thrustY, btnSize, btnSize, 10);
-    fill(255, 255, 255, 180);
-    // Draw up arrow
-    triangle(thrustX + btnSize/2, thrustY + 15, thrustX + 18, thrustY + btnSize - 18, thrustX + btnSize - 18, thrustY + btnSize - 18);
-
-    // Rotate Right
-    fill(255, 255, 255, touchButtons.right ? 100 : 40);
-    rect(rightX, bottomY, btnSize, btnSize, 10);
-    fill(255, 255, 255, 180);
-    // Draw right arrow
-    triangle(rightX + btnSize - 20, bottomY + btnSize/2, rightX + 20, bottomY + 18, rightX + 20, bottomY + btnSize - 18);
-
-    // Fire button - right side, larger
-    let fireBtnSize = 90;
-    let fireX = width - margin - fireBtnSize;
-    let fireY = height - margin - fireBtnSize;
-    fill(255, 50, 50, touchButtons.fire ? 120 : 50);
-    rect(fireX, fireY, fireBtnSize, fireBtnSize, 15);
-    fill(255, 255, 255, 200);
-    textSize(18);
-    text("FIRE", fireX + fireBtnSize/2, fireY + fireBtnSize/2);
+    text("FIRE", fireBtn.x, fireBtn.y);
 
     pop();
 }
 
-function hitTestTouchButton(sx, sy) {
-    let btnSize = 70;
-    let margin = 20;
-    let pad = 15; // generous hit margin
-    let bottomY = height - margin - btnSize;
+function processTouch(tx, ty, id, isNewTouch) {
+    // Check fire button first
+    if (dist(tx, ty, fireBtn.x, fireBtn.y) < fireBtn.radius + 20) {
+        fireBtn.active = true;
+        fireBtn.touchId = id;
+        if (isNewTouch) keys.space = true;
+        return;
+    }
 
-    let leftX = margin;
-    let thrustX = margin + btnSize + 10;
-    let rightX = margin + (btnSize + 10) * 2;
-    let thrustY = bottomY - btnSize - 10;
+    // Check joystick area (generous hit zone)
+    if (dist(tx, ty, joystick.baseX, joystick.baseY) < joystick.radius * 2.5) {
+        joystick.active = true;
+        joystick.touchId = id;
+        let dx = tx - joystick.baseX;
+        let dy = ty - joystick.baseY;
+        let d = dist(0, 0, dx, dy);
+        if (d > joystick.radius) {
+            dx = dx / d * joystick.radius;
+            dy = dy / d * joystick.radius;
+        }
+        joystick.knobX = joystick.baseX + dx;
+        joystick.knobY = joystick.baseY + dy;
 
-    let fireBtnSize = 90;
-    let fireX = width - margin - fireBtnSize;
-    let fireY = height - margin - fireBtnSize;
-
-    if (sx >= leftX - pad && sx <= leftX + btnSize + pad && sy >= bottomY - pad && sy <= bottomY + btnSize + pad) {
-        return 'left';
+        // Map joystick to controls with deadzone
+        let deadzone = joystick.radius * 0.25;
+        keys.left = dx < -deadzone;
+        keys.right = dx > deadzone;
+        keys.up = dy < -deadzone;
+        return;
     }
-    if (sx >= thrustX - pad && sx <= thrustX + btnSize + pad && sy >= thrustY - pad && sy <= thrustY + btnSize + pad) {
-        return 'thrust';
-    }
-    if (sx >= rightX - pad && sx <= rightX + btnSize + pad && sy >= bottomY - pad && sy <= bottomY + btnSize + pad) {
-        return 'right';
-    }
-    if (sx >= fireX - pad && sx <= fireX + fireBtnSize + pad && sy >= fireY - pad && sy <= fireY + fireBtnSize + pad) {
-        return 'fire';
-    }
-    return null;
 }
 
-function updateKeysFromTouchButtons() {
-    keys.left = touchButtons.left;
-    keys.right = touchButtons.right;
-    keys.up = touchButtons.thrust;
+function processTouches(isNewTouch) {
+    // Reset
+    joystick.active = false;
+    joystick.knobX = joystick.baseX;
+    joystick.knobY = joystick.baseY;
+    fireBtn.active = false;
+    keys.left = false;
+    keys.right = false;
+    keys.up = false;
+
+    for (let i = 0; i < touches.length; i++) {
+        processTouch(touches[i].x, touches[i].y, touches[i].id, isNewTouch);
+    }
 }
 
 function touchStarted() {
@@ -669,49 +670,17 @@ function touchStarted() {
         return false;
     }
 
-    // Process all current touches
-    touchButtons = { left: false, thrust: false, right: false, fire: false };
-    let fireTriggered = false;
-    for (let i = 0; i < touches.length; i++) {
-        let btn = hitTestTouchButton(touches[i].x, touches[i].y);
-        if (btn === 'left') touchButtons.left = true;
-        else if (btn === 'thrust') touchButtons.thrust = true;
-        else if (btn === 'right') touchButtons.right = true;
-        else if (btn === 'fire') {
-            touchButtons.fire = true;
-            fireTriggered = true;
-        }
-    }
-    updateKeysFromTouchButtons();
-    if (fireTriggered) keys.space = true;
-
+    processTouches(true);
     return false;
 }
 
 function touchMoved() {
-    touchButtons = { left: false, thrust: false, right: false, fire: false };
-    for (let i = 0; i < touches.length; i++) {
-        let btn = hitTestTouchButton(touches[i].x, touches[i].y);
-        if (btn === 'left') touchButtons.left = true;
-        else if (btn === 'thrust') touchButtons.thrust = true;
-        else if (btn === 'right') touchButtons.right = true;
-        else if (btn === 'fire') touchButtons.fire = true;
-    }
-    updateKeysFromTouchButtons();
-    // Don't set keys.space on touchMoved - fire only on initial press
+    processTouches(false);
     return false;
 }
 
 function touchEnded() {
-    touchButtons = { left: false, thrust: false, right: false, fire: false };
-    for (let i = 0; i < touches.length; i++) {
-        let btn = hitTestTouchButton(touches[i].x, touches[i].y);
-        if (btn === 'left') touchButtons.left = true;
-        else if (btn === 'thrust') touchButtons.thrust = true;
-        else if (btn === 'right') touchButtons.right = true;
-        else if (btn === 'fire') touchButtons.fire = true;
-    }
-    updateKeysFromTouchButtons();
+    processTouches(false);
     return false;
 }
 
@@ -763,14 +732,13 @@ function mousePressed() {
     if (isTouchDevice) return;
     unlockAudio();
     if (gameOver) {
-        let gp = screenToGame(mouseX, mouseY);
         let buttonX = GAME_WIDTH/2 - 100;
         let buttonY = GAME_HEIGHT/2 + 75;
         let buttonWidth = 200;
         let buttonHeight = 50;
 
-        if (gp.x > buttonX && gp.x < buttonX + buttonWidth &&
-            gp.y > buttonY && gp.y < buttonY + buttonHeight) {
+        if (mouseX > buttonX && mouseX < buttonX + buttonWidth &&
+            mouseY > buttonY && mouseY < buttonY + buttonHeight) {
             lives = 3;
             score = 0;
             shotsFired = 0;
