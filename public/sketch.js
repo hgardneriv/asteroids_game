@@ -28,6 +28,21 @@ const PAUSE_DURATION = 3000;
 const MUSIC_VOLUME = 0.5;
 const SHOOT_VOLUME = 0.3;
 
+// Mobile support
+const GAME_WIDTH = 800;
+const GAME_HEIGHT = 600;
+let scaleFactor = 1;
+let isTouchDevice = false;
+let audioUnlocked = false;
+
+// Touch button state
+let touchButtons = {
+    left: false,
+    thrust: false,
+    right: false,
+    fire: false
+};
+
 let keys = {
     left: false,
     right: false,
@@ -36,7 +51,6 @@ let keys = {
 };
 
 function preload() {
-    // TODO: When deploying on-line update the location of the sound file, typically with URL of hosted sound file or asset
     explosionSound = loadSound('explosion.mp3');
     shootSound = loadSound('shoot.mp3');
     backgroundMusic = loadSound('background.mp3');
@@ -44,11 +58,26 @@ function preload() {
 }
 
 function setup() {
-    createCanvas(800, 600);
+    isTouchDevice = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
+    if (isTouchDevice) {
+        let aspect = GAME_WIDTH / GAME_HEIGHT;
+        let w = windowWidth;
+        let h = windowHeight;
+        if (w / h > aspect) {
+            scaleFactor = h / GAME_HEIGHT;
+        } else {
+            scaleFactor = w / GAME_WIDTH;
+        }
+        createCanvas(GAME_WIDTH * scaleFactor, GAME_HEIGHT * scaleFactor);
+    } else {
+        createCanvas(GAME_WIDTH, GAME_HEIGHT);
+    }
+
     for (let i = 0; i < 50; i++) {
         stars.push({
-            x: random(width),
-            y: random(height),
+            x: random(GAME_WIDTH),
+            y: random(GAME_HEIGHT),
             size: random(1, 3)
         });
     }
@@ -59,10 +88,35 @@ function setup() {
     showSplash = true;
 }
 
+function windowResized() {
+    if (!isTouchDevice) return;
+    let aspect = GAME_WIDTH / GAME_HEIGHT;
+    let w = windowWidth;
+    let h = windowHeight;
+    if (w / h > aspect) {
+        scaleFactor = h / GAME_HEIGHT;
+    } else {
+        scaleFactor = w / GAME_WIDTH;
+    }
+    resizeCanvas(GAME_WIDTH * scaleFactor, GAME_HEIGHT * scaleFactor);
+}
+
+function screenToGame(sx, sy) {
+    return { x: sx / scaleFactor, y: sy / scaleFactor };
+}
+
+function unlockAudio() {
+    if (audioUnlocked) return;
+    if (typeof getAudioContext === 'function') {
+        getAudioContext().resume();
+    }
+    audioUnlocked = true;
+}
+
 function resetGame() {
     ship = {
-        x: width/2,
-        y: height/2,
+        x: GAME_WIDTH/2,
+        y: GAME_HEIGHT/2,
         angle: 0,
         speed: 0,
         maxSpeed: 5
@@ -79,12 +133,12 @@ function resetGame() {
     saucerSpawned = false;
     levelCompleted = false;
     saucerShotDirection = 1;
-    
+
     backgroundMusic.loop();
     backgroundMusic.setVolume(MUSIC_VOLUME);
     shootSound.setVolume(SHOOT_VOLUME);
     saucerSound.stop();
-    
+
     for (let i = 0; i < initialAsteroids; i++) {
         asteroids.push(createAsteroid('large'));
     }
@@ -92,13 +146,18 @@ function resetGame() {
 
 function draw() {
     background(0);
-    
+
+    if (isTouchDevice) {
+        push();
+        scale(scaleFactor);
+    }
+
     fill(255);
     noStroke();
     stars.forEach(star => {
         circle(star.x, star.y, star.size);
     });
-    
+
     if (showSplash) {
         drawSplash();
     } else if (!gameOver && !levelCompleted) {
@@ -124,23 +183,28 @@ function draw() {
         drawLevelCompleted();
         backgroundMusic.stop();
     }
+
+    if (isTouchDevice) {
+        pop();
+        drawTouchControls();
+    }
 }
 
 function updateGame() {
     if (keys.left) ship.angle -= 0.1;
     if (keys.right) ship.angle += 0.1;
-    
+
     if (keys.up) {
         ship.speed = min(ship.speed + 0.2, ship.maxSpeed);
     } else {
         ship.speed = max(ship.speed - 0.1, 0);
     }
-    
+
     if (keys.space) {
         let firingAngle = ship.angle - PI / 2;
         let noseX = ship.x + cos(firingAngle) * 15;
         let noseY = ship.y + sin(firingAngle) * 15;
-        
+
         bullets.push({
             x: noseX,
             y: noseY,
@@ -155,14 +219,14 @@ function updateGame() {
     let thrustAngle = ship.angle - PI / 2;
     ship.x += cos(thrustAngle) * ship.speed;
     ship.y += sin(thrustAngle) * ship.speed;
-    
-    ship.x = (ship.x + width) % width;
-    ship.y = (ship.y + height) % height;
-    
+
+    ship.x = (ship.x + GAME_WIDTH) % GAME_WIDTH;
+    ship.y = (ship.y + GAME_HEIGHT) % GAME_HEIGHT;
+
     if (asteroids.length === 2 && !saucerSpawned && saucer === null) {
         saucer = {
             x: 0,
-            y: height/8,
+            y: GAME_HEIGHT/8,
             dx: 3,
             dy: 1,
             shootTimer: 0,
@@ -172,25 +236,25 @@ function updateGame() {
         saucerSpawned = true;
         saucerSound.loop();
     }
-    
+
     if (saucer) {
         saucer.x += saucer.dx;
         saucer.y += saucer.dy * saucer.direction;
         saucer.shootTimer += deltaTime;
         saucerShotCounter += deltaTime;
-        
-        if (saucer.y > height/4) {
-            saucer.y = height/4;
+
+        if (saucer.y > GAME_HEIGHT/4) {
+            saucer.y = GAME_HEIGHT/4;
             saucer.direction = -1;
         } else if (saucer.y < 0) {
             saucer.y = 0;
             saucer.direction = 1;
         }
-        
-        if (saucer.x > width) {
+
+        if (saucer.x > GAME_WIDTH) {
             saucer.x = 0;
         }
-        
+
         let baseInterval = map(saucerShotCounter, 0, 30000, 2000, 500);
         if (saucer.shootTimer > random(baseInterval, baseInterval + 500)) {
             let shootAngle = saucerShotDirection > 0 ? PI/4 : 3*PI/4;
@@ -204,27 +268,27 @@ function updateGame() {
             saucer.shootTimer = 0;
         }
     }
-    
+
     for (let i = asteroids.length - 1; i >= 0; i--) {
         let a = asteroids[i];
         a.x += a.dx;
         a.y += a.dy;
-        
-        a.x = (a.x + width) % width;
-        a.y = (a.y + height) % height;
-        
+
+        a.x = (a.x + GAME_WIDTH) % GAME_WIDTH;
+        a.y = (a.y + GAME_HEIGHT) % GAME_HEIGHT;
+
         if (dist(ship.x, ship.y, a.x, a.y) < a.size + 10) {
             lives--;
             asteroids.splice(i, 1);
             triggerShipExplosion();
-            ship.x = width/2;
-            ship.y = height/2;
+            ship.x = GAME_WIDTH/2;
+            ship.y = GAME_HEIGHT/2;
             if (lives <= 0) {
                 gameOver = true;
             }
             break;
         }
-        
+
         for (let j = bullets.length - 1; j >= 0; j--) {
             let b = bullets[j];
             if (dist(b.x, b.y, a.x, a.y) < a.size) {
@@ -233,7 +297,7 @@ function updateGame() {
                 bullets.splice(j, 1);
                 score += asteroidSize === 'large' ? 20 : asteroidSize === 'medium' ? 50 : 100;
                 hits++;
-                
+
                 if (asteroidSize === 'large') {
                     asteroids.push(createAsteroid('medium', a.x, a.y));
                     asteroids.push(createAsteroid('small', a.x, a.y));
@@ -246,7 +310,7 @@ function updateGame() {
             }
         }
     }
-    
+
     if (saucer) {
         for (let j = bullets.length - 1; j >= 0; j--) {
             let b = bullets[j];
@@ -261,35 +325,35 @@ function updateGame() {
             }
         }
     }
-    
+
     for (let i = bullets.length - 1; i >= 0; i--) {
         let b = bullets[i];
         b.x += b.dx;
         b.y += b.dy;
-        
-        if (b.x < 0 || b.x > width || b.y < 0 || b.y > height) {
+
+        if (b.x < 0 || b.x > GAME_WIDTH || b.y < 0 || b.y > GAME_HEIGHT) {
             bullets.splice(i, 1);
         }
     }
-    
+
     for (let i = saucerBullets.length - 1; i >= 0; i--) {
         let b = saucerBullets[i];
         b.x += b.dx;
         b.y += b.dy;
-        
+
         if (dist(ship.x, ship.y, b.x, b.y) < 15) {
             lives--;
             saucerBullets.splice(i, 1);
             triggerShipExplosion();
-            ship.x = width/2;
-            ship.y = height/2;
+            ship.x = GAME_WIDTH/2;
+            ship.y = GAME_HEIGHT/2;
             if (lives <= 0) {
                 gameOver = true;
             }
             break;
         }
-        
-        if (b.x < 0 || b.x > width || b.y < 0 || b.y > height) {
+
+        if (b.x < 0 || b.x > GAME_WIDTH || b.y < 0 || b.y > GAME_HEIGHT) {
             saucerBullets.splice(i, 1);
             checkWinCondition();
         }
@@ -349,35 +413,34 @@ function drawGame() {
     fill(255);
     triangle(-10, 10, 0, -15, 10, 10);
     pop();
-    
+
     asteroids.forEach(a => {
         push();
         translate(a.x, a.y);
-        let scaleFactor = a.sizeType === 'large' ? 1.5 : a.sizeType === 'medium' ? 1.0 : 0.5;
-        scale(scaleFactor);
-        
-        // Draw highly irregular, jagged asteroid like original
-        stroke(255);  // White outline
-        strokeWeight(1);  // Thinner outline (was 2)
-        fill(0);          // Black fill
+        let sf = a.sizeType === 'large' ? 1.5 : a.sizeType === 'medium' ? 1.0 : 0.5;
+        scale(sf);
+
+        stroke(255);
+        strokeWeight(1);
+        fill(0);
         beginShape();
-        vertex(25, -5);   // Sharp right protrusion
-        vertex(15, 20);   // Angular bottom-right
-        vertex(0, 30);    // Extended bottom point
-        vertex(-20, 25);  // Jagged bottom-left
-        vertex(-30, 10);  // Sharp left point
-        vertex(-25, -15); // Top-left protrusion
-        vertex(-10, -25); // Uneven top-left
-        vertex(10, -20);  // Top-right, irregular
-        vertex(20, -10);  // Back toward right
+        vertex(25, -5);
+        vertex(15, 20);
+        vertex(0, 30);
+        vertex(-20, 25);
+        vertex(-30, 10);
+        vertex(-25, -15);
+        vertex(-10, -25);
+        vertex(10, -20);
+        vertex(20, -10);
         endShape(CLOSE);
         pop();
     });
-    
+
     fill(255);
     noStroke();
     bullets.forEach(b => circle(b.x, b.y, 5));
-    
+
     if (saucer) {
         push();
         translate(saucer.x, saucer.y);
@@ -401,10 +464,10 @@ function drawGame() {
         ellipse(0, -5, 10, 10);
         pop();
     }
-    
+
     fill(255, 0, 0);
     saucerBullets.forEach(b => circle(b.x, b.y, 5));
-    
+
     fill(255);
     textSize(20);
     textAlign(LEFT, BASELINE);
@@ -421,34 +484,38 @@ function drawGameOver() {
     textSize(40);
     fill(255);
     textAlign(CENTER, CENTER);
-    
+
     let accuracy = shotsFired > 0 ? (hits / shotsFired * 100).toFixed(2) : 0;
     let gameOverText = `Game Over\nScore: ${score}\nShots Fired: ${shotsFired}\nHits: ${hits}\nAccuracy: ${accuracy}%`;
-    text(gameOverText, width/2, height/2 - 50);
-    
+    text(gameOverText, GAME_WIDTH/2, GAME_HEIGHT/2 - 50);
+
     fill(100);
     rectMode(CENTER);
-    rect(width/2, height/2 + 100, 200, 50);
+    rect(GAME_WIDTH/2, GAME_HEIGHT/2 + 100, 200, 50);
     fill(255);
     textSize(20);
-    text("Restart", width/2, height/2 + 105);
+    text("Restart", GAME_WIDTH/2, GAME_HEIGHT/2 + 105);
 }
 
 function drawLevelCompleted() {
     textSize(60);
     textAlign(CENTER, CENTER);
     fill(255, 0, 0);
-    text("Level Completed!", width/2 + 2, height/2 - 32);
+    text("Level Completed!", GAME_WIDTH/2 + 2, GAME_HEIGHT/2 - 32);
     fill(0, 255, 0);
-    text("Level Completed!", width/2 - 2, height/2 - 32);
+    text("Level Completed!", GAME_WIDTH/2 - 2, GAME_HEIGHT/2 - 32);
     fill(0, 0, 255);
-    text("Level Completed!", width/2, height/2 - 30 + 2);
+    text("Level Completed!", GAME_WIDTH/2, GAME_HEIGHT/2 - 30 + 2);
     fill(255, 255, 0);
-    text("Level Completed!", width/2, height/2 - 30);
-    
+    text("Level Completed!", GAME_WIDTH/2, GAME_HEIGHT/2 - 30);
+
     textSize(20);
     fill(255);
-    text("Press the Enter Key to Continue", width/2, height/2 + 20);
+    if (isTouchDevice) {
+        text("Tap to Continue", GAME_WIDTH/2, GAME_HEIGHT/2 + 20);
+    } else {
+        text("Press the Enter Key to Continue", GAME_WIDTH/2, GAME_HEIGHT/2 + 20);
+    }
 }
 
 function drawSplash() {
@@ -456,44 +523,213 @@ function drawSplash() {
 
     fill(255, 255, 0);
     textSize(50);
-    text("ASTEROIDS", width/2, height/4);
+    text("ASTEROIDS", GAME_WIDTH/2, GAME_HEIGHT/4);
 
     fill(255);
     textSize(22);
-    text("Controls", width/2, height/2 - 60);
+    text("Controls", GAME_WIDTH/2, GAME_HEIGHT/2 - 60);
 
     textSize(18);
-    text("Arrow Up  —  Thrust", width/2, height/2 - 20);
-    text("Arrow Left / Right  —  Rotate", width/2, height/2 + 10);
-    text("Space Bar  —  Fire", width/2, height/2 + 40);
+    if (isTouchDevice) {
+        text("Left / Right Buttons  —  Rotate", GAME_WIDTH/2, GAME_HEIGHT/2 - 20);
+        text("Thrust Button  —  Move Forward", GAME_WIDTH/2, GAME_HEIGHT/2 + 10);
+        text("Fire Button  —  Shoot", GAME_WIDTH/2, GAME_HEIGHT/2 + 40);
+    } else {
+        text("Arrow Up  —  Thrust", GAME_WIDTH/2, GAME_HEIGHT/2 - 20);
+        text("Arrow Left / Right  —  Rotate", GAME_WIDTH/2, GAME_HEIGHT/2 + 10);
+        text("Space Bar  —  Fire", GAME_WIDTH/2, GAME_HEIGHT/2 + 40);
+    }
 
-    // Blinking prompt
     if (frameCount % 60 < 40) {
         fill(0, 255, 0);
         textSize(22);
-        text("Press SPACE to Start", width/2, height/2 + 120);
+        if (isTouchDevice) {
+            text("Tap to Start", GAME_WIDTH/2, GAME_HEIGHT/2 + 120);
+        } else {
+            text("Press SPACE to Start", GAME_WIDTH/2, GAME_HEIGHT/2 + 120);
+        }
     }
+}
+
+// Touch controls - drawn outside the game scale transform, in screen coordinates
+function drawTouchControls() {
+    if (showSplash || gameOver || levelCompleted) return;
+
+    let btnSize = 70;
+    let margin = 20;
+    let bottomY = height - margin - btnSize;
+
+    // Left side: [Rotate Left] [Thrust] [Rotate Right]
+    let leftX = margin;
+    let thrustX = margin + btnSize + 10;
+    let rightX = margin + (btnSize + 10) * 2;
+    let thrustY = bottomY - btnSize - 10;
+
+    push();
+    noStroke();
+    textAlign(CENTER, CENTER);
+    textSize(14);
+
+    // Rotate Left
+    fill(255, 255, 255, touchButtons.left ? 100 : 40);
+    rect(leftX, bottomY, btnSize, btnSize, 10);
+    fill(255, 255, 255, 180);
+    // Draw left arrow
+    triangle(leftX + 20, bottomY + btnSize/2, leftX + 50, bottomY + 18, leftX + 50, bottomY + btnSize - 18);
+
+    // Thrust
+    fill(255, 255, 255, touchButtons.thrust ? 100 : 40);
+    rect(thrustX, thrustY, btnSize, btnSize, 10);
+    fill(255, 255, 255, 180);
+    // Draw up arrow
+    triangle(thrustX + btnSize/2, thrustY + 15, thrustX + 18, thrustY + btnSize - 18, thrustX + btnSize - 18, thrustY + btnSize - 18);
+
+    // Rotate Right
+    fill(255, 255, 255, touchButtons.right ? 100 : 40);
+    rect(rightX, bottomY, btnSize, btnSize, 10);
+    fill(255, 255, 255, 180);
+    // Draw right arrow
+    triangle(rightX + btnSize - 20, bottomY + btnSize/2, rightX + 20, bottomY + 18, rightX + 20, bottomY + btnSize - 18);
+
+    // Fire button - right side, larger
+    let fireBtnSize = 90;
+    let fireX = width - margin - fireBtnSize;
+    let fireY = height - margin - fireBtnSize;
+    fill(255, 50, 50, touchButtons.fire ? 120 : 50);
+    rect(fireX, fireY, fireBtnSize, fireBtnSize, 15);
+    fill(255, 255, 255, 200);
+    textSize(18);
+    text("FIRE", fireX + fireBtnSize/2, fireY + fireBtnSize/2);
+
+    pop();
+}
+
+function hitTestTouchButton(sx, sy) {
+    let btnSize = 70;
+    let margin = 20;
+    let pad = 15; // generous hit margin
+    let bottomY = height - margin - btnSize;
+
+    let leftX = margin;
+    let thrustX = margin + btnSize + 10;
+    let rightX = margin + (btnSize + 10) * 2;
+    let thrustY = bottomY - btnSize - 10;
+
+    let fireBtnSize = 90;
+    let fireX = width - margin - fireBtnSize;
+    let fireY = height - margin - fireBtnSize;
+
+    if (sx >= leftX - pad && sx <= leftX + btnSize + pad && sy >= bottomY - pad && sy <= bottomY + btnSize + pad) {
+        return 'left';
+    }
+    if (sx >= thrustX - pad && sx <= thrustX + btnSize + pad && sy >= thrustY - pad && sy <= thrustY + btnSize + pad) {
+        return 'thrust';
+    }
+    if (sx >= rightX - pad && sx <= rightX + btnSize + pad && sy >= bottomY - pad && sy <= bottomY + btnSize + pad) {
+        return 'right';
+    }
+    if (sx >= fireX - pad && sx <= fireX + fireBtnSize + pad && sy >= fireY - pad && sy <= fireY + fireBtnSize + pad) {
+        return 'fire';
+    }
+    return null;
+}
+
+function updateKeysFromTouchButtons() {
+    keys.left = touchButtons.left;
+    keys.right = touchButtons.right;
+    keys.up = touchButtons.thrust;
+}
+
+function touchStarted() {
+    unlockAudio();
+
+    if (showSplash) {
+        showSplash = false;
+        resetGame();
+        return false;
+    }
+
+    if (gameOver) {
+        lives = 3;
+        score = 0;
+        shotsFired = 0;
+        hits = 0;
+        initialAsteroids = 2;
+        resetGame();
+        return false;
+    }
+
+    if (levelCompleted) {
+        initialAsteroids++;
+        resetGame();
+        return false;
+    }
+
+    // Process all current touches
+    touchButtons = { left: false, thrust: false, right: false, fire: false };
+    let fireTriggered = false;
+    for (let i = 0; i < touches.length; i++) {
+        let btn = hitTestTouchButton(touches[i].x, touches[i].y);
+        if (btn === 'left') touchButtons.left = true;
+        else if (btn === 'thrust') touchButtons.thrust = true;
+        else if (btn === 'right') touchButtons.right = true;
+        else if (btn === 'fire') {
+            touchButtons.fire = true;
+            fireTriggered = true;
+        }
+    }
+    updateKeysFromTouchButtons();
+    if (fireTriggered) keys.space = true;
+
+    return false;
+}
+
+function touchMoved() {
+    touchButtons = { left: false, thrust: false, right: false, fire: false };
+    for (let i = 0; i < touches.length; i++) {
+        let btn = hitTestTouchButton(touches[i].x, touches[i].y);
+        if (btn === 'left') touchButtons.left = true;
+        else if (btn === 'thrust') touchButtons.thrust = true;
+        else if (btn === 'right') touchButtons.right = true;
+        else if (btn === 'fire') touchButtons.fire = true;
+    }
+    updateKeysFromTouchButtons();
+    // Don't set keys.space on touchMoved - fire only on initial press
+    return false;
+}
+
+function touchEnded() {
+    touchButtons = { left: false, thrust: false, right: false, fire: false };
+    for (let i = 0; i < touches.length; i++) {
+        let btn = hitTestTouchButton(touches[i].x, touches[i].y);
+        if (btn === 'left') touchButtons.left = true;
+        else if (btn === 'thrust') touchButtons.thrust = true;
+        else if (btn === 'right') touchButtons.right = true;
+        else if (btn === 'fire') touchButtons.fire = true;
+    }
+    updateKeysFromTouchButtons();
+    return false;
 }
 
 function createAsteroid(sizeType, x, y) {
     if (x === undefined || y === undefined) {
         let edge = floor(random(4));
         switch(edge) {
-            case 0: x = 0; y = random(height); break;
-            case 1: x = width; y = random(height); break;
-            case 2: x = random(width); y = 0; break;
-            case 3: x = random(width); y = height; break;
+            case 0: x = 0; y = random(GAME_HEIGHT); break;
+            case 1: x = GAME_WIDTH; y = random(GAME_HEIGHT); break;
+            case 2: x = random(GAME_WIDTH); y = 0; break;
+            case 3: x = random(GAME_WIDTH); y = GAME_HEIGHT; break;
         }
     }
-    
+
     let dx = random(-3, 3);
     let dy = random(-3, 3);
-    
+
     let size;
     if (sizeType === 'large') size = 40;
     else if (sizeType === 'medium') size = 25;
     else if (sizeType === 'small') size = 15;
-    
+
     return { x, y, dx, dy, size, sizeType };
 }
 
@@ -520,14 +756,17 @@ function keyReleased() {
 }
 
 function mousePressed() {
+    if (isTouchDevice) return;
+    unlockAudio();
     if (gameOver) {
-        let buttonX = width/2 - 100;
-        let buttonY = height/2 + 75;
+        let gp = screenToGame(mouseX, mouseY);
+        let buttonX = GAME_WIDTH/2 - 100;
+        let buttonY = GAME_HEIGHT/2 + 75;
         let buttonWidth = 200;
         let buttonHeight = 50;
-        
-        if (mouseX > buttonX && mouseX < buttonX + buttonWidth &&
-            mouseY > buttonY && mouseY < buttonY + buttonHeight) {
+
+        if (gp.x > buttonX && gp.x < buttonX + buttonWidth &&
+            gp.y > buttonY && gp.y < buttonY + buttonHeight) {
             lives = 3;
             score = 0;
             shotsFired = 0;
