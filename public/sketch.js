@@ -53,8 +53,7 @@ let fireBtn = {
     radius: 40,
     active: false,
     touchId: null,
-    holdTimer: 0,
-    fireRate: 150 // ms between auto-fire shots
+    holdTimer: 0
 };
 
 let keys = {
@@ -63,6 +62,9 @@ let keys = {
     up: false,
     space: false
 };
+let spaceHeld = false;
+let spaceHoldTimer = 0;
+const FIRE_RATE = 150;
 
 function preload() {
     explosionSound = loadSound('explosion.mp3');
@@ -224,9 +226,17 @@ function updateGame() {
         ship.speed = max(ship.speed - 0.1, 0);
     }
 
+    if (spaceHeld) {
+        spaceHoldTimer += deltaTime;
+        if (spaceHoldTimer >= FIRE_RATE) {
+            spaceHoldTimer = 0;
+            keys.space = true;
+        }
+    }
+
     if (fireBtn.active) {
         fireBtn.holdTimer += deltaTime;
-        if (fireBtn.holdTimer >= fireBtn.fireRate) {
+        if (fireBtn.holdTimer >= FIRE_RATE) {
             fireBtn.holdTimer = 0;
             keys.space = true;
         }
@@ -727,7 +737,7 @@ function keyPressed() {
     if (keyCode === LEFT_ARROW) keys.left = true;
     else if (keyCode === RIGHT_ARROW) keys.right = true;
     else if (keyCode === UP_ARROW) keys.up = true;
-    else if (keyCode === 32) keys.space = true;
+    else if (keyCode === 32) { keys.space = true; spaceHeld = true; spaceHoldTimer = 0; }
     else if (keyCode === 13 && levelCompleted) {
         initialAsteroids++;
         resetGame();
@@ -738,6 +748,7 @@ function keyReleased() {
     if (keyCode === LEFT_ARROW) keys.left = false;
     else if (keyCode === RIGHT_ARROW) keys.right = false;
     else if (keyCode === UP_ARROW) keys.up = false;
+    else if (keyCode === 32) { spaceHeld = false; spaceHoldTimer = 0; }
 }
 
 function mousePressed() {
