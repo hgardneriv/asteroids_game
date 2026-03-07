@@ -22,6 +22,7 @@ let levelCompleted = false;
 let initialAsteroids = 2;
 let saucerShotDirection = 1;
 let stars = [];
+let showSplash = true;
 
 const PAUSE_DURATION = 3000;
 const MUSIC_VOLUME = 0.5;
@@ -55,7 +56,7 @@ function setup() {
     score = 0;
     shotsFired = 0;
     hits = 0;
-    resetGame();
+    showSplash = true;
 }
 
 function resetGame() {
@@ -98,7 +99,9 @@ function draw() {
         circle(star.x, star.y, star.size);
     });
     
-    if (!gameOver && !levelCompleted) {
+    if (showSplash) {
+        drawSplash();
+    } else if (!gameOver && !levelCompleted) {
         if (isExploding) {
             updateExplosion();
             drawExplosion();
@@ -448,6 +451,30 @@ function drawLevelCompleted() {
     text("Press the Enter Key to Continue", width/2, height/2 + 20);
 }
 
+function drawSplash() {
+    textAlign(CENTER, CENTER);
+
+    fill(255, 255, 0);
+    textSize(50);
+    text("ASTEROIDS", width/2, height/4);
+
+    fill(255);
+    textSize(22);
+    text("Controls", width/2, height/2 - 60);
+
+    textSize(18);
+    text("Arrow Up  —  Thrust", width/2, height/2 - 20);
+    text("Arrow Left / Right  —  Rotate", width/2, height/2 + 10);
+    text("Space Bar  —  Fire", width/2, height/2 + 40);
+
+    // Blinking prompt
+    if (frameCount % 60 < 40) {
+        fill(0, 255, 0);
+        textSize(22);
+        text("Press SPACE to Start", width/2, height/2 + 120);
+    }
+}
+
 function createAsteroid(sizeType, x, y) {
     if (x === undefined || y === undefined) {
         let edge = floor(random(4));
@@ -471,6 +498,11 @@ function createAsteroid(sizeType, x, y) {
 }
 
 function keyPressed() {
+    if (showSplash && keyCode === 32) {
+        showSplash = false;
+        resetGame();
+        return;
+    }
     if (keyCode === LEFT_ARROW) keys.left = true;
     else if (keyCode === RIGHT_ARROW) keys.right = true;
     else if (keyCode === UP_ARROW) keys.up = true;

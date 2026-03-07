@@ -1,8 +1,7 @@
 # asteroids_game
 Version of asteroids created using __Grok3 Beta__, just for fun!
 
-<!-- Play on-line [HERE](https://wheat-short-danthus.glitch.me/)  -->
-Play on-line <a href="https://wheat-short-danthus.glitch.me/" target="_blank" rel="noopener noreferrer">HERE</a>
+Play on-line <a href="https://asteroids-game-omega.vercel.app" target="_blank" rel="noopener noreferrer">HERE</a>
 * __Pro Tip__: Sound ^^^
 
 # Game Controls
@@ -11,9 +10,11 @@ Play on-line <a href="https://wheat-short-danthus.glitch.me/" target="_blank" re
 - __Space Bar -->__ _Shoot_
 
 # Credits
-- __GROK__ - The brains behind the operation. I've been playing with AI and code generation for a few months, most are hit and miss when the rubber meets the road. Impressively, the first attempt at generating this project ran in my local node environment, very impressive IMO. Grok happily (and hurmoursly in some cases) generated modifications including sound and effects as well as helped me deploy the game on [Glitch](https://glitch.com/). ([PLAY HERE](https://wheat-short-danthus.glitch.me/)). Well done [Grok AI Team](https://github.com/xai-org)!!! :  https://grok.com/
+- __GROK__ - The brains behind the operation. I've been playing with AI and code generation for a few months, most are hit and miss when the rubber meets the road. Impressively, the first attempt at generating this project ran in my local node environment, very impressive IMO. Grok happily (and hurmoursly in some cases) generated modifications including sound and effects as well as helped me deploy the game on [Glitch](https://glitch.com/). Well done [Grok AI Team](https://github.com/xai-org)!!! :  https://grok.com/
 
-- __Glitch__ - Thanks to Glitch for hosting this app on your easy to use platform. I highly recommend [Glitch](https://glitch.com/) to deploy and share node.js prototypes, awesome service!
+- __Claude__ - The new co-pilot. While Grok got the ship off the launch pad, [Claude](https://claude.ai/) (Opus 4.6) is navigating the asteroids. Bug fixes, deployment, and new features — one `space bar` at a time.
+
+- __Vercel__ - Currently hosted on [Vercel](https://vercel.com/). Play it [HERE](https://asteroids-game-omega.vercel.app).
 
 - __Express__ - https://expressjs.com/
 
