@@ -52,7 +52,9 @@ let fireBtn = {
     y: 0,
     radius: 40,
     active: false,
-    touchId: null
+    touchId: null,
+    holdTimer: 0,
+    fireRate: 150 // ms between auto-fire shots
 };
 
 let keys = {
@@ -220,6 +222,16 @@ function updateGame() {
         ship.speed = min(ship.speed + 0.2, ship.maxSpeed);
     } else {
         ship.speed = max(ship.speed - 0.1, 0);
+    }
+
+    if (fireBtn.active) {
+        fireBtn.holdTimer += deltaTime;
+        if (fireBtn.holdTimer >= fireBtn.fireRate) {
+            fireBtn.holdTimer = 0;
+            keys.space = true;
+        }
+    } else {
+        fireBtn.holdTimer = 0;
     }
 
     if (keys.space) {
