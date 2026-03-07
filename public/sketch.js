@@ -404,6 +404,7 @@ function drawGame() {
     
     fill(255);
     textSize(20);
+    textAlign(LEFT, BASELINE);
     text(`Score: ${score}`, 10, 30);
     text(`Lives: ${lives}`, 10, 50);
 }
